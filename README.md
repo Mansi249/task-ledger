@@ -117,16 +117,16 @@ This adds the `src` directory to Python's import path and applies the database m
 
 ### 7. Start the API
 
-From the project root, run:
+From the project root, open a PowerShell terminal and run:
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m uvicorn run:app --reload
+python -m uvicorn app.main.run:app --reload
 ```
 
 The development server is available at `http://127.0.0.1:8000` by default.
 
-Interactive API documentation is available at:
+Interactive API documentation:
 
 - Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - ReDoc: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
