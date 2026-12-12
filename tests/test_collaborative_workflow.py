@@ -49,7 +49,8 @@ def create_workspace(client):
     response = client.post(
         f"{BASE}/workspaces/",
         json={
-            "name": f"Collaborative Workspace {uuid4().hex}"
+            "name": f"Collaborative Workspace {uuid4().hex}",
+            "initial_budget": 1000
         },
     )
 
@@ -80,13 +81,14 @@ def approve_join(client, workspace_id, request_id):
     assert data["status"] == "APPROVED"
 
 
-def create_task(client, workspace_id, title):
+def create_task(client, workspace_id, title, reward_points=100):
     response = client.post(
         f"{BASE}/tasks/",
         params={
             "workspace_id": workspace_id,
             "title": title,
             "description": f"Complete {title}",
+            "reward_points": reward_points,
         },
     )
 
@@ -159,22 +161,24 @@ def review_submission(
 
 
 def initialize_treasury(client, workspace_id):
-    response = client.post(
-        f"{BASE}/ledger/workspaces/{workspace_id}/treasury",
-        json={"initial_points": 1000},
+    response = client.get(
+        f"{BASE}/ledger/workspaces/{workspace_id}/accounts"
     )
 
-    data = assert_success(response)
+    accounts = assert_success(response)
 
-    assert data["balance"] == 1000
-    assert data["account_type"] == "TREASURY"
+    treasury = next(
+        account for account in accounts
+        if account["account_type"] == "TREASURY"
+    )
+
+    assert treasury["balance"] == 1000
 
 
 def award_reward(
     client,
     task_id,
     submission_id,
-    amount,
     key=None,
     headers=None,
 ):
@@ -190,7 +194,6 @@ def award_reward(
         headers=request_headers,
         json={
             "submission_id": submission_id,
-            "amount": amount,
         },
     )
 
@@ -716,6 +719,7 @@ def test_multiple_approvals_single_winner(
         client,
         workspace_id,
         "Implement Payment Service",
+        reward_points=250,
     )
 
     submission_one = assert_success(
@@ -743,7 +747,6 @@ def test_multiple_approvals_single_winner(
             client,
             task_id,
             submission_two["submission_id"],
-            250,
         )
     )
 
@@ -754,7 +757,6 @@ def test_multiple_approvals_single_winner(
         client,
         task_id,
         submission_one["submission_id"],
-        250,
     )
 
     assert response.status_code == 409
@@ -791,6 +793,7 @@ def test_personal_balance_and_reward_history(
         client,
         workspace_id,
         "Implement Search",
+        reward_points=300,
     )
 
     submission = assert_success(
@@ -808,7 +811,6 @@ def test_personal_balance_and_reward_history(
             client,
             task_id,
             submission["submission_id"],
-            300,
         )
     )
 
@@ -896,7 +898,6 @@ def test_pending_submission_cannot_receive_reward(
         client,
         task_id,
         submission["submission_id"],
-        100,
     )
 
     assert response.status_code == 409
@@ -918,6 +919,7 @@ def test_reward_idempotency(
         client,
         workspace_id,
         "Implement Logging",
+        reward_points=200,
     )
 
     submission = assert_success(
@@ -937,7 +939,6 @@ def test_reward_idempotency(
             client,
             task_id,
             submission["submission_id"],
-            200,
             key=key,
         )
     )
@@ -947,7 +948,6 @@ def test_reward_idempotency(
             client,
             task_id,
             submission["submission_id"],
-            200,
             key=key,
         )
     )
@@ -962,8 +962,7 @@ def test_reward_idempotency(
     response = award_reward(
         client,
         task_id,
-        submission["submission_id"],
-        300,
+        str(uuid4()),
         key=key,
     )
 
@@ -987,58 +986,36 @@ def test_insufficient_treasury_balance(
 ):
     workspace_id, developer, _ = collaborative_workspace
 
-    initialize_treasury(client, workspace_id)
-
-    task_id = create_task(
+    create_task(
         client,
         workspace_id,
-        "Implement Analytics",
+        "First Allocation",
+        reward_points=800,
     )
 
-    submission = assert_success(
-        submit_task(client, task_id, developer)
+    response = client.post(
+        f"{BASE}/tasks/",
+        params={
+            "workspace_id": workspace_id,
+            "title": "Excessive Allocation",
+            "reward_points": 300,
+        },
     )
 
-    review_submission(
-        client,
-        task_id,
-        submission["submission_id"],
+    assert response.status_code == 409
+
+    budget = assert_success(
+        client.get(
+            f"{BASE}/workspaces/{workspace_id}/budget"
+        )
     )
 
-    response = award_reward(
-        client,
-        task_id,
-        submission["submission_id"],
-        1500,
-    )
+    assert budget["initial_budget"] == 1000
+    assert budget["available_points"] == 200
+    assert budget["reserved_points"] == 800
+    assert budget["awarded_points"] == 0
+    assert budget["treasury_balance"] == 1000
 
-    assert response.status_code in (400, 409, 422)
-
-    response = client.get(
-        f"{BASE}/ledger/me/balance",
-        headers=developer["headers"],
-    )
-
-    assert assert_success(response)["total_points"] == 0
-
-    response = client.get(
-        f"{BASE}/ledger/workspaces/{workspace_id}/accounts"
-    )
-
-    accounts = assert_success(response)
-
-    treasury = next(
-        account
-        for account in accounts
-        if account["account_type"] == "TREASURY"
-    )
-
-    assert treasury["balance"] == 1000
-
-
-# --------------------------------------------------
-# 14. DEVELOPER CANNOT PERFORM MANAGER OPERATIONS
-# --------------------------------------------------
 
 def test_developer_cannot_perform_manager_operations(
     client,
@@ -1064,6 +1041,7 @@ def test_developer_cannot_perform_manager_operations(
         params={
             "workspace_id": workspace_id,
             "title": "Unauthorized Task",
+            "reward_points": 100,
         },
     )
 
@@ -1103,7 +1081,6 @@ def test_developer_cannot_perform_manager_operations(
         client,
         task_id,
         submission["submission_id"],
-        100,
         headers=developer["headers"],
     )
 
@@ -1243,6 +1220,7 @@ def test_dag_and_rewards_after_resubmission(
         client,
         workspace_id,
         "Build Data Model",
+        reward_points=200,
     )
 
     task_b = create_task(
@@ -1350,7 +1328,6 @@ def test_dag_and_rewards_after_resubmission(
         client,
         task_a,
         first["submission_id"],
-        200,
     )
 
     assert response.status_code == 409
@@ -1362,7 +1339,6 @@ def test_dag_and_rewards_after_resubmission(
             client,
             task_a,
             second["submission_id"],
-            200,
         )
     )
 
@@ -1391,3 +1367,171 @@ def test_dag_and_rewards_after_resubmission(
 
     assert history[0]["submission_id"] == second["submission_id"]
     assert history[1]["submission_id"] == first["submission_id"]
+
+def get_budget(client, workspace_id):
+    return assert_success(
+        client.get(
+            f"{BASE}/workspaces/{workspace_id}/budget"
+        )
+    )
+
+
+def test_workspace_budget_initialized_automatically(client):
+    workspace_id = create_workspace(client)
+
+    assert get_budget(client, workspace_id) == {
+        "initial_budget": 1000,
+        "available_points": 1000,
+        "reserved_points": 0,
+        "awarded_points": 0,
+        "treasury_balance": 1000,
+    }
+
+    initialize_treasury(client, workspace_id)
+
+
+def test_workspace_budget_cannot_be_increased(client):
+    workspace_id = create_workspace(client)
+
+    response = client.post(
+        f"{BASE}/ledger/workspaces/{workspace_id}/treasury",
+        json={"initial_points": 2000},
+    )
+
+    assert response.status_code == 409
+
+    assert get_budget(
+        client, workspace_id
+    )["initial_budget"] == 1000
+
+
+@pytest.mark.parametrize("points", [0, -100, 1.123])
+def test_invalid_task_reward_rejected(client, points):
+    workspace_id = create_workspace(client)
+
+    response = client.post(
+        f"{BASE}/tasks/",
+        params={
+            "workspace_id": workspace_id,
+            "title": "Invalid Reward",
+            "reward_points": points,
+        },
+    )
+
+    assert response.status_code == 422
+
+    assert get_budget(
+        client, workspace_id
+    )["available_points"] == 1000
+
+
+def test_budget_conservation_after_reward(
+    client,
+    collaborative_workspace,
+):
+    workspace_id, developer, _ = collaborative_workspace
+
+    task_a = create_task(
+        client,
+        workspace_id,
+        "Task A",
+        reward_points=300,
+    )
+
+    create_task(
+        client,
+        workspace_id,
+        "Task B",
+        reward_points=500,
+    )
+
+    before = get_budget(client, workspace_id)
+
+    assert before == {
+        "initial_budget": 1000,
+        "available_points": 200,
+        "reserved_points": 800,
+        "awarded_points": 0,
+        "treasury_balance": 1000,
+    }
+
+    rejected = assert_success(
+        submit_task(client, task_a, developer)
+    )
+
+    review_submission(
+        client,
+        task_a,
+        rejected["submission_id"],
+        approved=False,
+    )
+
+    assert get_budget(client, workspace_id) == before
+
+    approved = assert_success(
+        submit_task(client, task_a, developer)
+    )
+
+    review_submission(
+        client,
+        task_a,
+        approved["submission_id"],
+    )
+
+    assert get_budget(client, workspace_id) == before
+
+    # Manager cannot override the advertised reward.
+
+    response = client.post(
+        f"{BASE}/ledger/tasks/{task_a}/reward",
+        headers={"X-Idempotency-Key": str(uuid4())},
+        json={
+            "submission_id": approved["submission_id"],
+            "amount": 900,
+        },
+    )
+
+    assert response.status_code == 422
+
+    assert get_budget(client, workspace_id) == before
+
+    reward = assert_success(
+        award_reward(
+            client,
+            task_a,
+            approved["submission_id"],
+        )
+    )
+
+    assert reward["amount"] == 300
+
+    after = get_budget(client, workspace_id)
+
+    assert after == {
+        "initial_budget": 1000,
+        "available_points": 200,
+        "reserved_points": 500,
+        "awarded_points": 300,
+        "treasury_balance": 700,
+    }
+
+    assert (
+        after["available_points"]
+        + after["reserved_points"]
+        + after["awarded_points"]
+        == after["initial_budget"]
+    )
+
+
+def test_manual_account_disabled_for_budgeted_workspace(client):
+    workspace_id = create_workspace(client)
+
+    response = client.post(
+        f"{BASE}/ledger/accounts",
+        params={
+            "workspace_id": workspace_id,
+            "initial_balance": 500,
+        },
+    )
+
+    assert response.status_code == 409

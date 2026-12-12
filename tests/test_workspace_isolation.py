@@ -7,7 +7,7 @@ WORKSPACE_B = UUID("987e6543-e21b-12d3-a456-426614174999")
 
 def create_task(client, workspace_id, title):
     response = client.post(
-        f"/api/v1/tasks/?workspace_id={workspace_id}&title={title}"
+        f"/api/v1/tasks/?workspace_id={workspace_id}&reward_points=100&title={title}"
     )
 
     assert response.status_code == 201, response.text
@@ -26,7 +26,9 @@ def add_dependency(client, predecessor_id, successor_id):
     assert response.status_code == 201, response.text
 
 
-def test_workspace_dag_does_not_expose_other_workspace_dependencies(client):
+def test_workspace_dag_does_not_expose_other_workspace_dependencies(
+    client, budgeted_workspaces
+):
     # Create two tasks in each workspace.
     a1 = create_task(client, WORKSPACE_A, "A1")
     a2 = create_task(client, WORKSPACE_A, "A2")

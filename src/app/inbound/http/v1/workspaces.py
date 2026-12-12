@@ -1,4 +1,14 @@
 from datetime import datetime
+from decimal import Decimal
+
+from app.core.commands.workspace_budget import (
+    validate_budget_points,
+    calculate_workspace_budget,
+    serialize_budget,
+)
+from app.outbound.persistence_sqla.models.ledger import (
+    LedgerAccountModel,
+)
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -25,6 +35,7 @@ MANAGEMENT_ROLES = {"ADMIN", "MANAGER"}
 
 class CreateWorkspaceRequest(BaseModel):
     name: str
+    initial_budget: Decimal
 
 
 class AddWorkspaceMemberRequest(BaseModel):
@@ -131,8 +142,15 @@ def create_workspace(
             detail="Workspace name cannot exceed 255 characters.",
         )
 
+    initial_budget = validate_budget_points(
+        payload.initial_budget
+    )
+
     with UnitOfWork() as uow:
-        workspace = WorkspaceModel(name=name)
+        workspace = WorkspaceModel(
+            name=name,
+            initial_budget=initial_budget,
+        )
 
         uow.session.add(workspace)
         uow.session.flush()
@@ -145,6 +163,21 @@ def create_workspace(
             )
         )
 
+        treasury = LedgerAccountModel(
+            workspace_id=workspace.id,
+            owner_id=None,
+            account_type="TREASURY",
+            balance=initial_budget,
+        )
+
+        uow.session.add(treasury)
+        uow.session.flush()
+
+        budget = calculate_workspace_budget(
+            uow.session,
+            workspace,
+        )
+
         return {
             "status": "success",
             "message": "Workspace created successfully",
@@ -152,6 +185,8 @@ def create_workspace(
                 "workspace_id": str(workspace.id),
                 "name": workspace.name,
                 "role": "ADMIN",
+                "initial_budget": float(initial_budget),
+                "budget": serialize_budget(budget),
             },
         }
 
@@ -169,6 +204,7 @@ def list_my_workspaces(
             select(
                 WorkspaceModel.id,
                 WorkspaceModel.name,
+                WorkspaceModel.initial_budget,
                 workspace_memberships.c.role,
             )
             .join(
@@ -191,6 +227,11 @@ def list_my_workspaces(
                     "workspace_id": str(row.id),
                     "name": row.name,
                     "role": row.role,
+                    "initial_budget": (
+                        float(row.initial_budget)
+                        if row.initial_budget is not None
+                        else None
+                    ),
                 }
                 for row in rows
             ],
@@ -255,6 +296,11 @@ def discover_workspaces(
         result.append({
             "workspace_id": str(workspace.id),
             "name": workspace.name,
+            "initial_budget": (
+                float(workspace.initial_budget)
+                if workspace.initial_budget is not None
+                else None
+            ),
             "created_at": workspace.created_at.isoformat(),
             "membership_status": membership_status,
             "role": role,
@@ -692,3 +738,31 @@ def revoke_workspace_member(
     return Response(
         status_code=status.HTTP_204_NO_CONTENT
     )
+
+# --------------------------------------------------
+# MANAGER: WORKSPACE BUDGET
+# --------------------------------------------------
+
+@router.get("/{workspace_id}/budget")
+def get_workspace_budget(
+    workspace_id: UUID,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    workspace = lock_workspace(db, workspace_id)
+
+    require_manager(
+        db,
+        workspace_id,
+        current_user.id,
+    )
+
+    budget = calculate_workspace_budget(
+        db,
+        workspace,
+    )
+
+    return {
+        "status": "success",
+        "data": serialize_budget(budget),
+    }

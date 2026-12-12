@@ -1,4 +1,6 @@
 from datetime import datetime
+from decimal import Decimal
+from app.outbound.persistence_sqla.models.ledger import TaskRewardModel
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -159,15 +161,10 @@ def serialize_submission(submission):
 def create_new_task(
     workspace_id: UUID,
     title: str,
+    reward_points: Decimal,
     description: str = None,
     current_user: UserModel = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ):
-    require_manager(
-        db,
-        workspace_id,
-        current_user.id,
-    )
 
     title = title.strip()
 
@@ -183,6 +180,8 @@ def create_new_task(
         workspace_id=workspace_id,
         title=title,
         description=description,
+        reward_points=reward_points,
+        user_id=current_user.id,
     )
 
 
@@ -275,6 +274,17 @@ def list_workspace_tasks(
         )
     ).scalars().all()
 
+    rewarded_task_ids = set(
+        db.execute(
+            select(TaskRewardModel.task_id)
+            .join(
+                TaskModel,
+                TaskModel.id == TaskRewardModel.task_id,
+            )
+            .where(TaskModel.workspace_id == workspace_id)
+        ).scalars().all()
+    )
+
     submission_history_map = {}
 
     for submission in submissions:
@@ -323,6 +333,12 @@ def list_workspace_tasks(
             "task_id": str(task.id),
             "title": task.title,
             "description": task.description,
+            "reward_points": (
+                float(task.reward_points)
+                if task.reward_points is not None
+                else None
+            ),
+            "reward_awarded": task.id in rewarded_task_ids,
             "status": task.status,
             "personal_status": (
                 personal_status

@@ -9,6 +9,7 @@ from sqlalchemy import (
     Table,
     UniqueConstraint,
     CheckConstraint,
+    Numeric,
 )
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -48,6 +49,13 @@ workspace_memberships = Table(
 class WorkspaceModel(Base):
     __tablename__ = "workspaces"
 
+    __table_args__ = (
+        CheckConstraint(
+            "initial_budget >= 0",
+            name="ck_workspace_initial_budget",
+        ),
+    )
+
     id = Column(
         UUID(as_uuid=True),
         primary_key=True,
@@ -56,6 +64,11 @@ class WorkspaceModel(Base):
     )
 
     name = Column(String(255), nullable=False)
+
+    initial_budget = Column(
+        Numeric(15, 2),
+        nullable=True,
+    )
 
     created_at = Column(
         DateTime,

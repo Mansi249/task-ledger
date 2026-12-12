@@ -38,7 +38,10 @@ def create_test_user(db_session, role=None):
 def test_workspace_creator_becomes_admin(client):
     response = client.post(
         "/api/v1/workspaces/",
-        json={"name": "Authorization Test Workspace"},
+        json={
+            "name": "Authorization Test Workspace",
+            "initial_budget": 1000,
+        },
     )
 
     assert response.status_code == status.HTTP_201_CREATED, response.text
@@ -128,7 +131,10 @@ def test_unauthenticated_user_cannot_create_workspace(
 ):
     response = unauthenticated_client.post(
         "/api/v1/workspaces/",
-        json={"name": "Unauthorized Workspace"},
+        json={
+            "name": "Unauthorized Workspace",
+            "initial_budget": 1000,
+        },
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED

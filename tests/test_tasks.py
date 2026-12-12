@@ -5,11 +5,11 @@ from fastapi import status
 from app.outbound.persistence_sqla.models.user import WorkspaceModel
 
 
-def test_reject_task_self_dependency(client):
+def test_reject_task_self_dependency(client, budgeted_workspaces):
     workspace_id = "123e4567-e89b-12d3-a456-426614174000"
 
     task_res = client.post(
-        f"/api/v1/tasks/?workspace_id={workspace_id}&title=Standalone Task"
+        f"/api/v1/tasks/?workspace_id={workspace_id}&reward_points=100&title=Standalone Task"
     )
 
     assert task_res.status_code == status.HTTP_201_CREATED
@@ -25,17 +25,17 @@ def test_reject_task_self_dependency(client):
     assert "cannot depend on itself" in dep_res.json()["detail"]
 
 
-def test_reject_dependency_cycle(client):
+def test_reject_dependency_cycle(client, budgeted_workspaces):
     workspace_id = "123e4567-e89b-12d3-a456-426614174000"
 
     task_a_res = client.post(
-        f"/api/v1/tasks/?workspace_id={workspace_id}&title=Task A"
+        f"/api/v1/tasks/?workspace_id={workspace_id}&reward_points=100&title=Task A"
     )
     assert task_a_res.status_code == status.HTTP_201_CREATED
     task_a_id = task_a_res.json()["data"]["task_id"]
 
     task_b_res = client.post(
-        f"/api/v1/tasks/?workspace_id={workspace_id}&title=Task B"
+        f"/api/v1/tasks/?workspace_id={workspace_id}&reward_points=100&title=Task B"
     )
     assert task_b_res.status_code == status.HTTP_201_CREATED
     task_b_id = task_b_res.json()["data"]["task_id"]
@@ -55,15 +55,15 @@ def test_reject_dependency_cycle(client):
     assert "Cycle detected" in link_2.json()["detail"]
 
 
-def test_prevent_cross_workspace_dependency(client):
+def test_prevent_cross_workspace_dependency(client, budgeted_workspaces):
     workspace_1 = "123e4567-e89b-12d3-a456-426614174000"
     workspace_2 = "987e6543-e21b-12d3-a456-426614174999"
 
     task_1_res = client.post(
-        f"/api/v1/tasks/?workspace_id={workspace_1}&title=Task WS1"
+        f"/api/v1/tasks/?workspace_id={workspace_1}&reward_points=100&title=Task WS1"
     )
     task_2_res = client.post(
-        f"/api/v1/tasks/?workspace_id={workspace_2}&title=Task WS2"
+        f"/api/v1/tasks/?workspace_id={workspace_2}&reward_points=100&title=Task WS2"
     )
 
     assert task_1_res.status_code == status.HTTP_201_CREATED
@@ -88,7 +88,7 @@ def test_unauthenticated_user_cannot_create_task(unauthenticated_client):
     workspace_id = "123e4567-e89b-12d3-a456-426614174000"
 
     response = unauthenticated_client.post(
-        f"/api/v1/tasks/?workspace_id={workspace_id}&title=Unauthorized Task"
+        f"/api/v1/tasks/?workspace_id={workspace_id}&reward_points=100&title=Unauthorized Task"
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -110,7 +110,7 @@ def test_user_cannot_create_task_in_workspace_without_membership(
     db_session.flush()
 
     response = client.post(
-        f"/api/v1/tasks/?workspace_id={private_workspace_id}&title=Forbidden Task"
+        f"/api/v1/tasks/?workspace_id={private_workspace_id}&reward_points=100&title=Forbidden Task"
     )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN

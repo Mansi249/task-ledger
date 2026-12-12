@@ -1,3 +1,4 @@
+from sqlalchemy import Numeric, CheckConstraint
 import uuid
 from datetime import datetime
 
@@ -50,6 +51,15 @@ task_dependencies = Table(
 
 class TaskModel(Base):
     __tablename__ = "tasks"
+
+    __table_args__ = (
+        CheckConstraint(
+            "reward_points > 0",
+            name="ck_task_reward_points",
+        ),
+    )
+
+    reward_points = Column(Numeric(15, 2), nullable=True)
 
     id = Column(
         UUID(as_uuid=True),

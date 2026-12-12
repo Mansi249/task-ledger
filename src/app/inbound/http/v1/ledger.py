@@ -2,7 +2,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -53,8 +53,9 @@ class TreasuryRequest(BaseModel):
 
 
 class TaskRewardRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     submission_id: UUID
-    amount: Decimal
 
 
 def require_finance_role(role: str):
@@ -138,7 +139,7 @@ def initialize_treasury(
 ):
     validate_points(payload.initial_points)
 
-    lock_workspace(db, workspace_id)
+    workspace = lock_workspace(db, workspace_id)
 
     require_manager(
         db,
@@ -158,6 +159,20 @@ def initialize_treasury(
             status_code=409,
             detail="Workspace treasury already exists.",
         )
+
+    if workspace.initial_budget is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Workspace budget is already fixed.",
+        )
+
+    if payload.initial_points <= 0:
+        raise HTTPException(
+            status_code=422,
+            detail="Initial budget must be positive.",
+        )
+
+    workspace.initial_budget = payload.initial_points
 
     account = LedgerAccountModel(
         workspace_id=workspace_id,
@@ -250,7 +265,6 @@ def award_task_reward(
     return command.execute(
         task_id=task_id,
         submission_id=payload.submission_id,
-        amount=payload.amount,
         idempotency_key=x_idempotency_key,
         user_id=current_user.id,
     )
@@ -419,11 +433,21 @@ def create_ledger_account(
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    lock_workspace(db, workspace_id)
+
     require_manager(
         db,
         workspace_id,
         current_user.id,
     )
+
+    workspace = db.get(WorkspaceModel, workspace_id)
+
+    if workspace.initial_budget is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Manual accounts are disabled for fixed-budget workspaces.",
+        )
 
     validate_points(initial_balance)
 

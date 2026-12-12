@@ -333,3 +333,16 @@ def concurrent_client(monkeypatch):
 
         finally:
             cleanup_session.close()
+
+
+@pytest.fixture
+def budgeted_workspaces(client):
+    for workspace_id in TEST_WORKSPACES:
+        response = client.post(
+            f"/api/v1/ledger/workspaces/{workspace_id}/treasury",
+            json={"initial_points": 1000},
+        )
+
+        assert response.status_code == 201, response.text
+
+    return TEST_WORKSPACES

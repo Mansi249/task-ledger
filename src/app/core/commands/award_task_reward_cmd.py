@@ -1,4 +1,9 @@
 from decimal import Decimal
+
+from app.core.commands.workspace_budget import (
+    calculate_workspace_budget,
+    validate_budget_points,
+)
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -33,26 +38,9 @@ class AwardTaskRewardCommand:
         self,
         task_id: UUID,
         submission_id: UUID,
-        amount: Decimal,
         idempotency_key: str,
         user_id: UUID,
     ) -> dict:
-
-        if (
-            not amount.is_finite()
-            or amount <= 0
-            or amount > Decimal("9999999999999.99")
-        ):
-            raise HTTPException(
-                status_code=422,
-                detail="Invalid reward amount.",
-            )
-
-        if amount != amount.quantize(Decimal("0.01")):
-            raise HTTPException(
-                status_code=422,
-                detail="Points must have at most two decimal places.",
-            )
 
         if (
             not idempotency_key.strip()
@@ -79,7 +67,7 @@ class AwardTaskRewardCommand:
                 workspace_id = task.workspace_id
 
                 # Serialize workspace-level reward operations.
-                session.execute(
+                workspace = session.execute(
                     select(WorkspaceModel)
                     .where(
                         WorkspaceModel.id == workspace_id
@@ -104,6 +92,8 @@ class AwardTaskRewardCommand:
                         detail="Only managers can award task rewards.",
                     )
 
+                session.refresh(task)
+
                 existing_transaction = (
                     repo.get_transaction_by_idempotency_key(
                         idempotency_key
@@ -124,7 +114,6 @@ class AwardTaskRewardCommand:
                         or existing_reward.task_id != task_id
                         or existing_reward.submission_id
                         != submission_id
-                        or existing_reward.amount != amount
                     ):
                         raise HTTPException(
                             status_code=409,
@@ -146,6 +135,21 @@ class AwardTaskRewardCommand:
                         status_code=409,
                         detail="This task has already been rewarded.",
                     )
+
+                if task.reward_points is None:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="This task has no advertised reward.",
+                    )
+
+                amount = validate_budget_points(
+                    task.reward_points
+                )
+
+                calculate_workspace_budget(
+                    session,
+                    workspace,
+                )
 
                 submission = session.execute(
                     select(TaskSubmissionModel)
