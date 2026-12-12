@@ -58,8 +58,10 @@ app.add_middleware(
         "Accept",
         "Authorization",
         "Content-Type",
+        "X-Idempotency-Key",
     ],
 )
+
 
 # Register API routers.
 app.include_router(auth.router, prefix="/api/v1")
@@ -74,6 +76,7 @@ async def handle_database_operational_error(
     exc: OperationalError,
 ):
     """Return a generic service-unavailable response for DB errors."""
+
     logger.error(
         "Database operational error while handling %s %s (%s)",
         request.method,
