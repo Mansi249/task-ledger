@@ -1,182 +1,273 @@
+
 # Task Ledger
 
-A backend API for workspace-based task management and transactional ledger operations, built with FastAPI and PostgreSQL.
+**Work. Value. Recognition.**
 
-## Features
+A full-stack collaborative workspace platform that connects task management, developer contributions, and transactional reward accounting.
 
-### Authentication and Workspaces
-- JWT-based authentication.
-- Workspace membership with role-based access control: `ADMIN`, `MANAGER`, and `MEMBER`.
-- Workspace-level authorization and data isolation.
+[Live Application](https://task-ledger-frontend.onrender.com) | [API Documentation](https://task-ledger-twnl.onrender.com/docs)
+
+![React](https://img.shields.io/badge/React-Frontend-61DAFB)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1)
+![Tests](https://img.shields.io/badge/Tests-67%20Passed-success)
+![Deployment](https://img.shields.io/badge/Deployment-Live-success)
+
+## Overview
+
+Task Ledger brings collaborative project management and contribution-based rewards into a single platform.
+
+Managers create workspaces with fixed point budgets, publish tasks, define dependencies, review developer submissions, and reward approved contributions.
+
+Developers discover workspaces, request membership, complete tasks, submit their work, and earn points for their contributions.
+
+Unlike a conventional task management application, Task Ledger integrates workflow management with a transactional ledger that enforces budget constraints and prevents duplicate rewards.
+
+## Key Features
+
+### Workspace Management
+
+- Create workspaces with fixed initial budgets.
+- Discover and join collaborative projects.
+- Approve or reject membership requests.
+- Role-based access control.
+- Separate managed and joined workspaces.
 
 ### Task Management
-- Create and manage tasks within workspaces.
-- Define task dependencies.
-- Detect dependency cycles to prevent invalid task graphs.
 
-### Transactional Ledger
-- Manage ledger accounts and payouts.
-- Maintain transactional consistency for ledger operations.
-- Use database-level idempotency to prevent duplicate operations.
-- Support ledger reversals and reversal tracking.
-- Protect against overspending through database locking and transaction controls.
+- Create tasks with predefined reward points.
+- Define task dependencies using directed acyclic graphs (DAGs).
+- Prevent circular dependencies.
+- Track individual developer progress.
+- Enforce prerequisite completion before submissions.
 
-### Reliability and Health Checks
-- Database migrations managed with Alembic.
-- Automated tests for authentication, authorization, workspace isolation, ledger operations, rollback behavior, idempotency, reversals, and concurrency.
-- GitHub Actions workflow for automated migrations and tests.
-- Liveness and readiness endpoints for application and database health checks.
-- Generic service-unavailable responses for database operational errors.
+### Submission and Review Workflow
 
-## Tech Stack
+- Submit work through URLs and supporting notes.
+- Maintain individual submission attempt history.
+- Approve or reject submissions with feedback.
+- Allow resubmission after rejection.
+- Award the predefined task reward to an approved developer.
 
-- **Language:** Python 3.10
-- **API:** FastAPI
-- **Database:** PostgreSQL
-- **ORM:** SQLAlchemy
-- **Migrations:** Alembic
-- **Authentication:** JWT, bcrypt
-- **Validation and configuration:** Pydantic, pydantic-settings
-- **Testing:** pytest, HTTPX
-- **Infrastructure:** Docker Compose, GitHub Actions
+### Transactional Reward System
 
-## Architecture
+- Fixed workspace budgets.
+- Automatic reservation of task reward points.
+- Double-entry ledger accounting.
+- Atomic reward transactions.
+- Idempotent reward issuance.
+- Concurrent budget allocation protection.
+- Private developer balances and reward history.
+- Manager-specific reward transaction history.
 
-The application follows a layered structure inspired by Clean Architecture:
+### Dashboard and Activity
 
-- **HTTP/API layer:** Routes and request handling.
-- **Application and business logic:** Task, workspace, authorization, and ledger operations.
-- **Persistence layer:** SQLAlchemy and PostgreSQL.
-- **Migration layer:** Version-controlled schema changes managed by Alembic.
-- **Test layer:** Automated tests for business rules, isolation, transactional behavior, and failure scenarios.
+- Personalized workspace overview.
+- Pending reviews and membership requests.
+- New task activity.
+- Submission approval and rejection updates.
+- Reward notifications.
+- Direct navigation to relevant tasks and pending actions.
 
-## Getting Started
+### Authentication and Security
 
-### Prerequisites
+- JWT-based authentication.
+- Bcrypt password hashing.
+- Role-based authorization.
+- Workspace-level data isolation.
+- 24-hour authentication sessions.
+- Session expiration handling.
+- Environment-based configuration.
 
-Install the following:
+## Technology Stack
 
-- Python 3.10
-- Docker Desktop with Docker Compose
-- Git
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, React Router, CSS |
+| Backend | Python, FastAPI, Pydantic |
+| Database | PostgreSQL, Neon |
+| ORM | SQLAlchemy |
+| Migrations | Alembic |
+| Authentication | JWT, bcrypt |
+| Testing | pytest, FastAPI TestClient |
+| Local Infrastructure | Docker Compose |
+| Deployment | Render |
 
-### 1. Clone the repository
+## System Architecture
 
-```bash
-git clone https://github.com/Mansi249/task-ledger.git
-cd task-ledger
+```mermaid
+flowchart TD
+    A[React Frontend] -->|REST API / JWT| B[FastAPI]
+    B --> C[Authentication and Authorization]
+    C --> D[Commands and Queries]
+    D --> E[Domain and Business Logic]
+    E --> F[Unit of Work / Persistence]
+    F --> G[(PostgreSQL)]
+    H[Alembic] --> G
 ```
 
-### 2. Create and activate a virtual environment
+The backend separates HTTP handling, business operations, and persistence responsibilities, with transaction boundaries protecting critical reward operations.
 
-For Windows PowerShell:
+## Application Workflow
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+```mermaid
+flowchart TD
+    A[Manager Creates Workspace] --> B[Defines Fixed Budget]
+    B --> C[Creates Tasks with Rewards]
+    D[Developer Discovers Workspace] --> E[Requests Membership]
+    E --> F[Manager Approves Membership]
+    F --> G[Developer Completes Prerequisites]
+    C --> G
+    G --> H[Submits Work]
+    H --> I{Manager Review}
+    I -->|Rejected| J[Feedback and Resubmission]
+    J --> H
+    I -->|Approved| K[Eligible for Reward]
+    K --> L[Atomic Reward Transaction]
+    L --> M[Developer Earns Points]
 ```
 
-### 3. Install dependencies
+## Engineering Highlights
 
-```powershell
-python -m pip install -r requirements.txt
+### 1. Budget Conservation
+
+Every workspace starts with a fixed point budget.
+
+The system maintains the following invariant:
+
+```text
+Initial Budget = Available Points
+               + Reserved Points
+               + Awarded Points
 ```
 
-### 4. Configure environment variables
+Creating a task reserves its advertised reward. Issuing a reward converts reserved points into awarded points.
 
-Create a `.env` file in the project root. Configure the variables used by the application and Docker Compose:
+Managers cannot arbitrarily increase the budget or override a task's predefined reward during issuance.
 
-- `DATABASE_URL` — PostgreSQL connection string for the application.
-- `JWT_SECRET_KEY` — secret used for JWT signing.
-- `CORS_ALLOWED_ORIGINS` — comma-separated list of permitted frontend origins.
-- `POSTGRES_PASSWORD` — password used by the local PostgreSQL service, if configured through Docker Compose.
-- `TEST_DATABASE_URL` — test database connection string, when required by the test configuration.
+### 2. Concurrency Control
 
-For local development, ensure the database URL matches the PostgreSQL port and credentials configured in `docker-compose.yml`. In this project, the application database is configured on host port `5433`.
+Concurrent task creation requests can otherwise reserve more points than a workspace has available.
 
-Use a strong, locally generated JWT secret. Do not commit `.env`, database credentials, or production secrets to version control.
+Task Ledger uses PostgreSQL row-level locking and transactional validation to serialize competing budget operations and prevent overspending.
 
-### 5. Start PostgreSQL
+### 3. Idempotency
 
-```powershell
-docker compose up -d
+Repeated reward requests must not credit a developer multiple times.
+
+Reward issuance uses an idempotency key backed by durable database records. Repeated requests with matching keys and payloads return the existing result, while conflicting requests are rejected.
+
+### 4. Atomic Transactions
+
+Reward issuance involves multiple related database changes:
+
+- Recording the reward.
+- Creating the ledger transaction.
+- Recording corresponding ledger entries.
+- Updating treasury and developer balances.
+
+These operations are performed within a transaction so that partial reward updates do not persist.
+
+### 5. Dependency Validation
+
+Task dependencies are represented as a directed acyclic graph.
+
+The system prevents circular dependencies and evaluates prerequisite completion independently for each developer.
+
+### 6. Data Privacy
+
+Authorization is enforced by the backend rather than relying solely on frontend visibility.
+
+Developers can access their own balances and reward history. Managers can access workspace treasury information and rewards they personally issued, without accessing another developer's private balance.
+
+## Testing
+
+The backend has **67 passing automated tests** covering areas including:
+
+- Authentication and authorization.
+- Workspace membership.
+- Task dependency validation.
+- Submission and resubmission workflows.
+- Reward issuance.
+- Idempotency.
+- Budget conservation.
+- Concurrent budget allocation.
+- Developer balance privacy.
+- Transactional consistency.
+
+Latest verified test result:
+
+```text
+................................................................... [100%]
+67 passed in 16.53s
 ```
 
-Confirm the database container is running before applying migrations.
-
-### 6. Configure Python imports and apply migrations
-
-From the project root, in the same PowerShell terminal:
+Run the tests from the project root after configuring the test database and applying its migrations:
 
 ```powershell
 $env:PYTHONPATH = "src"
-alembic upgrade head
+py -3.10 -m pytest -q --tb=short
 ```
 
-This adds the `src` directory to Python's import path and applies the database migrations.
+## Project Structure
 
-### 7. Start the API
-
-From the project root, open a PowerShell terminal and run:
-
-```powershell
-$env:PYTHONPATH = "src"
-python -m uvicorn app.main.run:app --reload
+```text
+task-ledger/
+├── src/
+│   └── app/
+│       ├── core/
+│       │   ├── commands/
+│       │   └── queries/
+│       ├── inbound/
+│       │   └── http/
+│       │       └── v1/
+│       ├── outbound/
+│       │   └── persistence_sqla/
+│       └── main/
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       ├── api.js
+│       └── App.jsx
+├── alembic/
+├── tests/
+├── requirements.txt
+├── docker-compose.yml
+└── README.md
 ```
 
-The development server is available at `http://127.0.0.1:8000` by default.
+## Deployment
 
-Interactive API documentation:
+| Service | Platform |
+|---|---|
+| Frontend | Render Static Site |
+| Backend | Render Web Service |
+| Database | Neon PostgreSQL |
 
-- Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- ReDoc: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+The frontend and backend are deployed independently and communicate through authenticated REST APIs.
 
-## Health Checks
+Production configuration includes environment variables, CORS configuration, database migrations, and client-side routing rewrite rules.
 
-The API exposes the following health endpoints:
+## Future Improvements
 
-- `GET /health/live` — checks whether the application process is responding. It does not query PostgreSQL.
-- `GET /health/ready` — executes a database query to check whether the application can access PostgreSQL.
-
-The readiness endpoint returns a service-unavailable response when the database check fails.
-
-## Running Tests
-
-Configure the test database according to the project's test configuration. From the project root, run:
-
-```powershell
-$env:PYTHONPATH = "src"
-pytest -q
-```
-
-The verified test suite passed **42 tests** in the local development and GitHub Actions environments.
-
-Coverage includes authentication, workspace permissions and isolation, task dependencies, ledger authorization, idempotency, reversals, concurrency, rollback behavior, and database failure handling.
-
-## Continuous Integration
-
-GitHub Actions automates the backend validation workflow. The workflow:
-
-1. Sets up Python and installs project dependencies.
-2. Starts PostgreSQL as a service.
-3. Applies Alembic database migrations.
-4. Runs the automated test suite.
-
-The latest verified workflow completed with all 42 tests passing.
-
-## Engineering Focus
-
-This project explores backend engineering concerns beyond basic CRUD operations:
-
-- Enforcing authorization and workspace boundaries.
-- Detecting cycles in task dependency graphs.
-- Maintaining consistency across ledger operations.
-- Handling duplicate requests through idempotency.
-- Protecting concurrent balance-changing operations.
-- Testing rollback and database failure scenarios.
-- Managing schema evolution with version-controlled migrations.
-- Separating application liveness from database readiness.
+- Real-time notifications and unread activity tracking.
+- Continuous integration and automated deployment checks.
+- Enhanced monitoring and observability.
+- Pagination and query optimization for larger workspaces.
+- Additional accessibility and responsive design improvements.
 
 ## Project Status
 
-Task Ledger is a backend engineering project with automated tests for its core functionality. Production deployment, monitoring, secret management, database operations, and additional security hardening require separate evaluation.
+**Version 1.0 — Deployed**
+
+Task Ledger is a functional full-stack portfolio project demonstrating collaborative workflows, database transactions, concurrency control, authorization, and production deployment.
+
+The reward system uses virtual points, not real monetary payments.
+
+## Author
+
+**Mansi Sangwan**
+
+[GitHub](https://github.com/Mansi249)
