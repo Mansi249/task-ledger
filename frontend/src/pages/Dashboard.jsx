@@ -1,6 +1,6 @@
 import "./HomeDesign.css";
 import { useEffect, useState, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { apiRequest } from "../api";
 import Sidebar from "../components/Sidebar";
 import "./Dashboard.css";
@@ -45,6 +45,10 @@ function taskLink(item) {
 }
 
 export default function Dashboard({ view = "home" }) {
+  const location = useLocation();
+  const reviewsOnly =
+    view === "activity" &&
+    new URLSearchParams(location.search).get("section") === "reviews";
   const user = JSON.parse(
     sessionStorage.getItem("user") || "{}"
   );
@@ -453,7 +457,7 @@ export default function Dashboard({ view = "home" }) {
       title: `${item.full_name || item.email} requested to join`,
       description: item.workspace_name,
       date: item.created_at,
-      link: "/activity",
+      link: "/join-requests",
     })),
 
     ...personalUpdates.map((item) => ({
@@ -461,7 +465,7 @@ export default function Dashboard({ view = "home" }) {
       title: `${item.task_title}: ${item.status.toLowerCase()}`,
       description: item.workspace_name,
       date: item.reviewed_at || item.submitted_at,
-      link: "/activity",
+      link: taskLink(item),
     })),
 
     ...rewards.map((item) => ({
@@ -557,12 +561,16 @@ export default function Dashboard({ view = "home" }) {
             <h1>
               {view === "home"
                 ? `Welcome back, ${user.full_name?.split(" ")[0] || "Developer"}.`
-                : pageTitle}
+                : reviewsOnly
+                  ? "Pending reviews"
+                  : pageTitle}
             </h1>
             <p className="muted">
               {view === "home"
                 ? "Here's what's happening in your workspaces."
-                : pageDescription}
+                : reviewsOnly
+                  ? "Review developer submissions."
+                  : pageDescription}
             </p>
           </div>
 
@@ -631,13 +639,26 @@ export default function Dashboard({ view = "home" }) {
       <small>Your contributions &rarr;</small>
     </Link>
 
-    <Link to="/activity" className="home-stat">
-      <span>Pending reviews</span>
+    <div className="home-stat">
+      <span>Pending actions</span>
       <strong>
-        {warning ? "?" : pendingReviews.length}
+        {warning
+          ? "?"
+          : pendingReviews.length + pendingRequests.length}
       </strong>
-      <small>Review submissions &rarr;</small>
-    </Link>
+
+      <Link to="/activity?section=reviews">
+        <small>
+          {pendingReviews.length} pending reviews &rarr;
+        </small>
+      </Link>
+
+      <Link to="/join-requests">
+        <small>
+          {pendingRequests.length} join requests &rarr;
+        </small>
+      </Link>
+    </div>
   </div>
 </div>
 
@@ -647,15 +668,21 @@ export default function Dashboard({ view = "home" }) {
                     <Link to="/activity">View all &rarr;</Link>
                   </div>
 
-                  {(pendingReviews.length > 0 ||
-                    pendingRequests.length > 0) && (
+                  {pendingReviews.length > 0 && (
                     <Link
-                      to="/activity"
+                      to="/activity?section=reviews"
                       className="workspace-review-notice"
                     >
-                      {pendingReviews.length} pending reviews
-                      {" | "}
-                      {pendingRequests.length} join requests
+                      {pendingReviews.length} pending reviews &rarr;
+                    </Link>
+                  )}
+
+                  {pendingRequests.length > 0 && (
+                    <Link
+                      to="/join-requests"
+                      className="workspace-review-notice"
+                    >
+                      {pendingRequests.length} join requests &rarr;
                     </Link>
                   )}
 
@@ -820,7 +847,7 @@ export default function Dashboard({ view = "home" }) {
 
                         {isManager(workspace) && reviewCount > 0 && (
                           <Link
-                            to="/activity"
+                            to="/activity?section=reviews"
                             className="workspace-review-notice"
                           >
                             {reviewCount} submissions awaiting review
@@ -908,7 +935,17 @@ export default function Dashboard({ view = "home" }) {
 
             {view === "activity" && (
               <>
-                {workspaces.some((w) => w.role === "DEVELOPER") && (
+                {reviewsOnly && (
+                  <Link
+                    to="/activity"
+                    className="secondary-button"
+                  >
+                    &larr; All activity
+                  </Link>
+                )}
+
+                {!reviewsOnly &&
+                  workspaces.some((w) => w.role === "DEVELOPER") && (
                   <section className="compact-panel">
                     <div className="compact-heading">
                       <h2>New tasks</h2>
@@ -952,7 +989,7 @@ export default function Dashboard({ view = "home" }) {
                   </section>
                 )}
 
-                {managed.length > 0 && (
+                {(reviewsOnly || managed.length > 0) && (
                   <section className="compact-panel">
                     <div className="compact-heading">
                       <h2>Awaiting review</h2>
@@ -997,6 +1034,7 @@ export default function Dashboard({ view = "home" }) {
                   </section>
                 )}
 
+                {!reviewsOnly && (
                 <section className="compact-panel">
                   <div className="compact-heading">
                     <h2>Your submission updates</h2>
@@ -1032,7 +1070,9 @@ export default function Dashboard({ view = "home" }) {
                   ))}
                 </section>
 
-                {rewards.length > 0 && (
+                )}
+
+                {!reviewsOnly && rewards.length > 0 && (
                   <section className="compact-panel">
                     <div className="compact-heading">
                       <h2>Recent rewards</h2>
@@ -1058,7 +1098,17 @@ export default function Dashboard({ view = "home" }) {
 
             {/* JOIN APPLICATIONS */}
 
-            {["activity", "requests"].includes(view) &&
+            {view === "requests" && (
+              <Link
+                to="/activity"
+                className="secondary-button"
+              >
+                &larr; All activity
+              </Link>
+            )}
+
+            {!reviewsOnly &&
+              ["activity", "requests"].includes(view) &&
               managed.length > 0 && (
                 <section className="compact-panel">
                   <div className="compact-heading">
