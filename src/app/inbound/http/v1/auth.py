@@ -21,14 +21,10 @@ load_dotenv()
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 JWT_ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 1440
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
-
-# -------------------------
-# Request schemas
-# -------------------------
 
 class RegisterRequest(BaseModel):
     email: str
@@ -41,14 +37,9 @@ class LoginRequest(BaseModel):
     password: str
 
 
-# -------------------------
-# Password utilities
-# -------------------------
-
 def hash_password(password: str) -> str:
     password_bytes = password.encode("utf-8")
 
-    # bcrypt supports passwords of at most 72 bytes.
     if len(password_bytes) > 72:
         raise ValueError("Password exceeds bcrypt's 72-byte limit.")
 
@@ -72,10 +63,6 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     except (ValueError, TypeError):
         return False
 
-
-# -------------------------
-# JWT utilities
-# -------------------------
 
 def _get_jwt_secret() -> str:
     secret = os.getenv("JWT_SECRET_KEY")
@@ -108,10 +95,6 @@ def create_access_token(user_id: UUID) -> tuple[str, int]:
 
     return token, expires_in
 
-
-# -------------------------
-# Registration
-# -------------------------
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register_user(payload: RegisterRequest):
@@ -167,10 +150,6 @@ def register_user(payload: RegisterRequest):
         }
 
 
-# -------------------------
-# Login
-# -------------------------
-
 @router.post("/login", status_code=status.HTTP_200_OK)
 def login_user(payload: LoginRequest):
     email = payload.email.strip().lower()
@@ -213,21 +192,12 @@ def login_user(payload: LoginRequest):
         }
 
 
-# -------------------------
-# Current authenticated user
-# -------------------------
-
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(
         bearer_scheme
     ),
     db: Session = Depends(get_db),
 ) -> UserModel:
-    """
-    Validate a bearer token and retrieve the corresponding user.
-
-    Protected endpoints will use this dependency in the next step.
-    """
 
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
