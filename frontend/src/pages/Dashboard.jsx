@@ -54,6 +54,7 @@ export default function Dashboard({ view = "home" }) {
   const [requests, setRequests] = useState([]);
   const [pendingReviews, setPendingReviews] = useState([]);
   const [personalUpdates, setPersonalUpdates] = useState([]);
+  const [newTasks, setNewTasks] = useState([]);
   const [budgets, setBudgets] = useState({});
   const [balance, setBalance] = useState(null);
   const [rewards, setRewards] = useState([]);
@@ -237,7 +238,15 @@ export default function Dashboard({ view = "home" }) {
                 `/tasks/workspace/${workspace.workspace_id}`
               );
 
-              return response.data.flatMap((task) =>
+              const tasks = response.data
+                .filter((task) => task.created_at)
+                .map((task) => ({
+                  ...task,
+                  workspace_id: workspace.workspace_id,
+                  workspace_name: workspace.name,
+                }));
+
+              const updates = response.data.flatMap((task) =>
                 (task.submission_history || [])
                   .filter((item) =>
                     ["APPROVED", "REJECTED"].includes(item.status)
@@ -250,13 +259,22 @@ export default function Dashboard({ view = "home" }) {
                     workspace_name: workspace.name,
                   }))
               );
+
+              return { tasks, updates };
             })
+        );
+
+        setNewTasks(
+          results
+            .filter((r) => r.status === "fulfilled")
+            .flatMap((r) => r.value.tasks)
+            .sort(newestFirst)
         );
 
         setPersonalUpdates(
           results
             .filter((r) => r.status === "fulfilled")
-            .flatMap((r) => r.value)
+            .flatMap((r) => r.value.updates)
             .sort((a, b) =>
               String(b.reviewed_at || b.submitted_at)
                 .localeCompare(
@@ -410,6 +428,18 @@ export default function Dashboard({ view = "home" }) {
   );
 
   const activityItems = [
+    ...newTasks.map((item) => ({
+      id: `new-task-${item.task_id}`,
+      title: `New task: ${item.title}`,
+      description: `${item.workspace_name} | ${
+        item.reward_points != null
+          ? `${formatPoints(item.reward_points)} pts`
+          : "Workspace task"
+      }`,
+      date: item.created_at,
+      link: `/workspaces/${item.workspace_id}/tasks?task=${item.task_id}`,
+    })),
+
     ...pendingReviews.map((item) => ({
       id: `review-${item.submission_id}`,
       title: `New submission: ${item.task_title}`,
@@ -878,6 +908,50 @@ export default function Dashboard({ view = "home" }) {
 
             {view === "activity" && (
               <>
+                {workspaces.some((w) => w.role === "DEVELOPER") && (
+                  <section className="compact-panel">
+                    <div className="compact-heading">
+                      <h2>New tasks</h2>
+                    </div>
+
+                    {newTasks.length === 0 && (
+                      <p className="muted">
+                        {warning
+                          ? "Task activity could not be fully loaded."
+                          : "No task activity yet."}
+                      </p>
+                    )}
+
+                    {newTasks.map((item) => (
+                      <Link
+                        key={item.task_id}
+                        to={`/workspaces/${item.workspace_id}/tasks?task=${item.task_id}`}
+                        className="compact-row"
+                      >
+                        <span className="activity-dot" />
+
+                        <div>
+                          <strong>{item.title}</strong>
+
+                          <small>
+                            {item.workspace_name}
+                            {item.reward_points != null &&
+                              ` | ${formatPoints(item.reward_points)} pts`}
+                          </small>
+
+                          <small>
+                            {formatDate(item.created_at)}
+                          </small>
+                        </div>
+
+                        <span className="compact-arrow">
+                          &rarr;
+                        </span>
+                      </Link>
+                    ))}
+                  </section>
+                )}
+
                 {managed.length > 0 && (
                   <section className="compact-panel">
                     <div className="compact-heading">

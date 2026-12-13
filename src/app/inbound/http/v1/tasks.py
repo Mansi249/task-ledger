@@ -333,6 +333,7 @@ def list_workspace_tasks(
             "task_id": str(task.id),
             "title": task.title,
             "description": task.description,
+            "created_at": task.created_at.isoformat(),
             "reward_points": (
                 float(task.reward_points)
                 if task.reward_points is not None
