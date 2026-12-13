@@ -71,10 +71,6 @@ def check_finance_access(
     user_id: UUID,
     workspace_id: UUID,
 ):
-    # Non-locking authorization precheck.
-    # The command performs authoritative authorization
-    # and locking inside its own transaction.
-
     role = db.execute(
         select(workspace_memberships.c.role).where(
             workspace_memberships.c.user_id == user_id,
@@ -124,7 +120,7 @@ def serialize_account(account):
 
 
 # --------------------------------------------------
-# MANAGER: INITIALIZE WORKSPACE TREASURY
+# LEGACY WORKSPACE TREASURY INITIALIZATION
 # --------------------------------------------------
 
 @router.post(
@@ -195,7 +191,7 @@ def initialize_treasury(
 
 
 # --------------------------------------------------
-# MANAGER: VIEW TREASURY AND DEVELOPER ACCOUNTS
+# MANAGER: WORKSPACE TREASURY ONLY
 # --------------------------------------------------
 
 @router.get("/workspaces/{workspace_id}/accounts")
@@ -210,39 +206,25 @@ def list_workspace_accounts(
         current_user.id,
     )
 
-    rows = db.execute(
-        select(LedgerAccountModel, UserModel)
-        .outerjoin(
-            UserModel,
-            UserModel.id == LedgerAccountModel.owner_id,
-        )
+    accounts = db.execute(
+        select(LedgerAccountModel)
         .where(
             LedgerAccountModel.workspace_id == workspace_id,
-            LedgerAccountModel.account_type.in_(
-                ["TREASURY", "DEVELOPER"]
-            ),
+            LedgerAccountModel.account_type == "TREASURY",
         )
         .order_by(LedgerAccountModel.created_at)
-    ).all()
-
-    result = []
-
-    for account, owner in rows:
-        data = serialize_account(account)
-
-        data["owner_name"] = (
-            owner.full_name if owner else None
-        )
-
-        data["owner_email"] = (
-            owner.email if owner else None
-        )
-
-        result.append(data)
+    ).scalars().all()
 
     return {
         "status": "success",
-        "data": result,
+        "data": [
+            {
+                **serialize_account(account),
+                "owner_name": None,
+                "owner_email": None,
+            }
+            for account in accounts
+        ],
     }
 
 
@@ -271,7 +253,7 @@ def award_task_reward(
 
 
 # --------------------------------------------------
-# DEVELOPER: PERSONAL POINTS BALANCE
+# PERSONAL POINTS BALANCE
 # --------------------------------------------------
 
 @router.get("/me/balance")
@@ -316,7 +298,7 @@ def get_my_points_balance(
 
 
 # --------------------------------------------------
-# DEVELOPER: PERSONAL REWARD HISTORY
+# PERSONAL RECEIVED REWARD HISTORY
 # --------------------------------------------------
 
 @router.get("/me/rewards")
@@ -363,7 +345,7 @@ def get_my_rewards(
 
 
 # --------------------------------------------------
-# MANAGER: WORKSPACE REWARD HISTORY
+# MANAGER: PERSONALLY ISSUED WORKSPACE REWARDS
 # --------------------------------------------------
 
 @router.get("/workspaces/{workspace_id}/rewards")
@@ -393,7 +375,8 @@ def list_workspace_rewards(
             UserModel.id == TaskRewardModel.developer_id,
         )
         .where(
-            TaskModel.workspace_id == workspace_id
+            TaskModel.workspace_id == workspace_id,
+            TaskRewardModel.awarded_by == current_user.id,
         )
         .order_by(TaskRewardModel.created_at.desc())
     ).all()
@@ -601,7 +584,7 @@ def reverse_payout(
 
 
 # --------------------------------------------------
-# ACCOUNT BALANCE
+# ACCOUNT BALANCE WITH OWNER PRIVACY
 # --------------------------------------------------
 
 @router.get("/accounts/{account_id}/balance")
@@ -621,18 +604,24 @@ def get_account_balance(
             detail="Ledger account not found.",
         )
 
-    is_owner = (
-        account.account_type == "DEVELOPER"
-        and account.owner_id == current_user.id
+    # Developer accounts are strictly private.
+    # Even workspace administrators cannot inspect them.
+    if account.account_type == "DEVELOPER":
+        if account.owner_id != current_user.id:
+            raise HTTPException(
+                status_code=404,
+                detail="Ledger account not found.",
+            )
+
+        return serialize_account(account)
+
+    # Treasury and legacy accounts retain finance permissions.
+    role = require_workspace_membership(
+        db,
+        current_user.id,
+        account.workspace_id,
     )
 
-    if not is_owner:
-        role = require_workspace_membership(
-            db,
-            current_user.id,
-            account.workspace_id,
-        )
-
-        require_finance_role(role)
+    require_finance_role(role)
 
     return serialize_account(account)

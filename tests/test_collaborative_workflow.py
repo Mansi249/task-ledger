@@ -806,13 +806,15 @@ def test_personal_balance_and_reward_history(
         submission["submission_id"],
     )
 
-    assert_success(
+    reward = assert_success(
         award_reward(
             client,
             task_id,
             submission["submission_id"],
         )
     )
+
+    # Developer can access their own balance.
 
     response = client.get(
         f"{BASE}/ledger/me/balance",
@@ -823,14 +825,37 @@ def test_personal_balance_and_reward_history(
 
     assert balance["total_points"] == 300
 
+    developer_account = next(
+        account
+        for account in balance["accounts"]
+        if account["workspace_id"] == workspace_id
+    )
+
+    assert developer_account["balance"] == 300
+    assert developer_account["owner_id"] == developer_one["user_id"]
+
+    account_id = developer_account["account_id"]
+
+    # Developer can access their own account directly.
+
+    response = client.get(
+        f"{BASE}/ledger/accounts/{account_id}/balance",
+        headers=developer_one["headers"],
+    )
+
+    assert response.status_code == 200
+    assert response.json()["balance"] == 300
+
+    # Other developer has no earned points.
+
     response = client.get(
         f"{BASE}/ledger/me/balance",
         headers=developer_two["headers"],
     )
 
-    balance = assert_success(response)
+    assert assert_success(response)["total_points"] == 0
 
-    assert balance["total_points"] == 0
+    # Personal reward history remains available.
 
     response = client.get(
         f"{BASE}/ledger/me/rewards",
@@ -850,26 +875,157 @@ def test_personal_balance_and_reward_history(
 
     assert assert_success(response) == []
 
+    # Manager can see only the workspace treasury.
+
     response = client.get(
         f"{BASE}/ledger/workspaces/{workspace_id}/accounts"
     )
 
     accounts = assert_success(response)
 
-    treasury = next(
-        account
-        for account in accounts
-        if account["account_type"] == "TREASURY"
+    assert len(accounts) == 1
+    assert accounts[0]["account_type"] == "TREASURY"
+    assert accounts[0]["balance"] == 700
+    assert accounts[0]["owner_id"] is None
+
+    # Manager cannot directly retrieve developer balance.
+
+    response = client.get(
+        f"{BASE}/ledger/accounts/{account_id}/balance"
     )
 
-    developer_account = next(
-        account
-        for account in accounts
-        if account["owner_id"] == developer_one["user_id"]
+    assert response.status_code == 404
+
+    # Another developer cannot retrieve the balance.
+
+    response = client.get(
+        f"{BASE}/ledger/accounts/{account_id}/balance",
+        headers=developer_two["headers"],
     )
 
-    assert treasury["balance"] == 700
-    assert developer_account["balance"] == 300
+    assert response.status_code == 404
+
+    # Manager can see the transaction they issued.
+
+    response = client.get(
+        f"{BASE}/ledger/workspaces/{workspace_id}/rewards"
+    )
+
+    transactions = assert_success(response)
+
+    assert len(transactions) == 1
+    assert transactions[0]["reward_id"] == reward["reward_id"]
+    assert transactions[0]["developer_id"] == developer_one["user_id"]
+    assert transactions[0]["points"] == 300
+    assert transactions[0]["transaction_id"] == reward["transaction_id"]
+
+
+def test_manager_transaction_history_is_private(
+    client,
+    collaborative_workspace,
+):
+    workspace_id, developer_one, developer_two = (
+        collaborative_workspace
+    )
+
+    second_manager = register_developer(client)
+
+    response = client.post(
+        f"{BASE}/workspaces/{workspace_id}/members",
+        json={
+            "email": second_manager["email"],
+            "role": "MANAGER",
+        },
+    )
+
+    assert response.status_code in (200, 201), response.text
+
+    first_task = create_task(
+        client,
+        workspace_id,
+        "First Manager Task",
+        reward_points=200,
+    )
+
+    second_task = create_task(
+        client,
+        workspace_id,
+        "Second Manager Task",
+        reward_points=300,
+    )
+
+    first_submission = assert_success(
+        submit_task(client, first_task, developer_one)
+    )
+
+    second_submission = assert_success(
+        submit_task(client, second_task, developer_two)
+    )
+
+    review_submission(
+        client,
+        first_task,
+        first_submission["submission_id"],
+    )
+
+    review_submission(
+        client,
+        second_task,
+        second_submission["submission_id"],
+    )
+
+    first_reward = assert_success(
+        award_reward(
+            client,
+            first_task,
+            first_submission["submission_id"],
+        )
+    )
+
+    second_reward = assert_success(
+        award_reward(
+            client,
+            second_task,
+            second_submission["submission_id"],
+            headers=second_manager["headers"],
+        )
+    )
+
+    # First manager sees only their own transaction.
+
+    first_history = assert_success(
+        client.get(
+            f"{BASE}/ledger/workspaces/{workspace_id}/rewards"
+        )
+    )
+
+    assert len(first_history) == 1
+    assert first_history[0]["reward_id"] == first_reward["reward_id"]
+    assert first_history[0]["points"] == 200
+
+    # Second manager sees only their own transaction.
+
+    second_history = assert_success(
+        client.get(
+            f"{BASE}/ledger/workspaces/{workspace_id}/rewards",
+            headers=second_manager["headers"],
+        )
+    )
+
+    assert len(second_history) == 1
+    assert second_history[0]["reward_id"] == second_reward["reward_id"]
+    assert second_history[0]["points"] == 300
+
+    # Workspace treasury still reflects both transactions.
+
+    budget = assert_success(
+        client.get(
+            f"{BASE}/workspaces/{workspace_id}/budget"
+        )
+    )
+
+    assert budget["treasury_balance"] == 500
+    assert budget["awarded_points"] == 500
 
 
 # --------------------------------------------------
