@@ -1,0 +1,528 @@
+:root {
+  --tl-background: #151d18;
+  --tl-sidebar: #2c211b;
+  --tl-surface: #1e2a21;
+  --tl-hover: #293a2e;
+  --tl-green: #354e3d;
+  --tl-brown: #3b2d23;
+  --tl-border: #354039;
+  --tl-bronze: #c9ac85;
+  --tl-text: #e8e4da;
+  --tl-muted: #a5afa3;
+}
+
+/* APPLICATION SHELL */
+
+body #root .dashboard-layout {
+  background: #151d18;
+  color: #e8e4da;
+}
+
+body #root .sidebar {
+  background: #2c211b;
+  border-right: 1px solid #44352b;
+  box-shadow: none;
+}
+
+body #root .dashboard-main {
+  background: #151d18;
+  min-width: 0;
+}
+
+body #root .sidebar-nav a.active {
+  background: #354e3d;
+  color: #eee6d7;
+  box-shadow: none;
+}
+
+body #root .brand-icon,
+body #root .avatar,
+body #root .workspace-icon,
+body #root .compact-project-icon {
+  background: #3b2d23;
+  color: #c9ac85;
+  box-shadow: none;
+}
+
+/* BUTTONS */
+
+body #root .primary-button,
+body #root .auth-card button {
+  background: #354e3d;
+  color: #eee6d7;
+  border: 1px solid #4c6652;
+  border-radius: 6px;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  transform: none;
+}
+
+body #root .primary-button:hover:not(:disabled),
+body #root .auth-card button:hover:not(:disabled) {
+  background: #42604a;
+  transform: none;
+}
+
+body #root .secondary-button {
+  background: transparent;
+  color: #c9ac85;
+  border: 1px solid #665440;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+body #root .secondary-button:hover:not(:disabled) {
+  background: #293a2e;
+  border-color: #c9ac85;
+}
+
+body #root .danger-button {
+  background: transparent;
+  color: #d6a39a;
+  border: 1px solid #694840;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+/* PLATFORM PAGE LAYOUT */
+
+body #root .platform-main {
+  flex: 1;
+  padding: 36px 44px;
+  width: auto;
+  min-width: 0;
+  background: #151d18;
+}
+
+/* FLAT PAGE HEADINGS */
+
+body #root .platform-main .platform-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #354039;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 24px;
+  margin: 0 0 28px;
+  min-height: 0;
+}
+
+body #root .platform-header h1 {
+  font-family: Georgia, serif;
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: -0.6px;
+  line-height: 1.2;
+  color: #eee6d7;
+  margin: 0 0 8px;
+}
+
+body #root .platform-header p {
+  color: #a5afa3;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* HOME */
+
+body #root .view-home .platform-header {
+  justify-content: flex-end;
+  border: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+body #root .view-home .platform-header > div:first-child {
+  display: none;
+}
+
+body #root .compact-home {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: 960px;
+  width: 100%;
+}
+
+body #root .home-greeting {
+  width: 100%;
+  margin: 0;
+  padding: 0 0 30px;
+  border-bottom: 1px solid #354039;
+}
+
+body #root .home-greeting h2 {
+  font-family: Georgia, serif;
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: -0.7px;
+  color: #eee6d7;
+  margin: 0;
+}
+
+/* FLAT SECTIONS */
+
+body #root .platform-main .compact-panel,
+body #root .platform-main .dashboard-panel,
+body #root .platform-main .review-inbox {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #354039;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 26px 0;
+  margin: 0;
+}
+
+body #root .platform-main .compact-panel:last-child {
+  border-bottom: none;
+}
+
+body #root .compact-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 18px;
+}
+
+body #root .compact-heading h2,
+body #root .section-toolbar h2,
+body #root .dashboard-panel h2 {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #e8e4da;
+  margin: 0;
+}
+
+body #root .compact-heading a {
+  color: #c9ac85;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+body #root .compact-heading a:hover {
+  color: #eee6d7;
+}
+
+/* ACTIVITY AND DISCOVERY ROWS */
+
+body #root .platform-main .compact-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  background: transparent;
+  padding: 17px 4px;
+  border: none;
+  border-bottom: 1px solid #303b33;
+  border-radius: 0;
+  box-shadow: none;
+  text-decoration: none;
+  color: #e8e4da;
+}
+
+body #root .platform-main .compact-row:last-child {
+  border-bottom: none;
+}
+
+body #root a.compact-row:hover {
+  background: #1e2a21;
+}
+
+body #root .compact-row > div:not(.compact-project-icon):not(.platform-actions) {
+  flex: 1;
+  min-width: 0;
+}
+
+body #root .compact-row strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #e8e4da;
+  overflow-wrap: anywhere;
+}
+
+body #root .compact-row small {
+  display: block;
+  color: #a5afa3;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+body #root .compact-arrow {
+  color: #c9ac85;
+  margin-left: auto;
+}
+
+body #root .activity-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #c9ac85;
+  box-shadow: none;
+}
+
+body #root .compact-project-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border: 1px solid #594637;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* WORKSPACE LISTS */
+
+body #root .project-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(300px, 100%), 1fr)
+  );
+  gap: 18px;
+}
+
+body #root .platform-main .project-card {
+  display: flex;
+  flex-direction: column;
+  background: #1e2a21;
+  border: 1px solid #354039;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: none;
+  transform: none;
+}
+
+body #root .platform-main .project-card:hover {
+  background: #223026;
+  border-color: #52614f;
+  transform: none;
+}
+
+body #root .project-card h3 {
+  font-family: Georgia, serif;
+  font-size: 21px;
+  font-weight: 400;
+  color: #eee6d7;
+  margin: 16px 0;
+}
+
+body #root .project-card-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+body #root .workspace-budget {
+  background: transparent;
+  border: none;
+  border-top: 1px solid #354039;
+  border-radius: 0;
+  padding: 16px 0 6px;
+  box-shadow: none;
+}
+
+body #root .budget-track {
+  background: #354039;
+  height: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+body #root .budget-segment.available_points {
+  background: #789278;
+}
+
+body #root .budget-segment.reserved_points {
+  background: #b29a76;
+}
+
+body #root .budget-segment.awarded_points {
+  background: #86634b;
+}
+
+/* INPUTS */
+
+body #root .platform-input,
+body #root .inline-form input {
+  background: #19231c;
+  color: #e8e4da;
+  border: 1px solid #3d4b3e;
+  border-radius: 6px;
+  padding: 10px 13px;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+body #root .platform-input:focus,
+body #root .inline-form input:focus {
+  border-color: #c9ac85;
+}
+
+/* STATUS LABELS */
+
+body #root .role-badge,
+body #root .platform-status {
+  background: #293a2e;
+  color: #b8c9b5;
+  border: 1px solid #405340;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+}
+
+body #root .status-pending {
+  background: #382f23;
+  color: #d0b087;
+  border-color: #594637;
+}
+
+body #root .status-rejected {
+  background: #382724;
+  color: #d6a39a;
+  border-color: #694840;
+}
+
+body #root .workspace-review-notice {
+  display: block;
+  background: transparent;
+  color: #c9ac85;
+  border: none;
+  border-left: 2px solid #b99465;
+  border-radius: 0;
+  padding: 8px 12px;
+  margin: 8px 0;
+  font-size: 12px;
+  box-shadow: none;
+  text-decoration: none;
+}
+
+/* PERSONAL POINTS */
+
+body #root .points-total {
+  font-family: Georgia, serif;
+  font-size: 48px;
+  font-weight: 400;
+  color: #c9ac85;
+  line-height: 1.2;
+}
+
+body #root .points-total span {
+  font-size: 15px;
+  color: #a5afa3;
+}
+
+body #root .reward-amount {
+  color: #c9ac85;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+body #root .eyebrow {
+  color: #c9ac85;
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  font-weight: 500;
+}
+
+/* EMPTY STATES */
+
+body #root .platform-main .empty-state {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 30px 0;
+  color: #a5afa3;
+  box-shadow: none;
+}
+
+body #root .platform-main .muted {
+  color: #a5afa3;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* AUTHENTICATION */
+
+body #root .auth-page {
+  background: #151d18;
+}
+
+body #root .auth-card {
+  background: #1e2a21;
+  border: 1px solid #354039;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+  body #root .platform-main {
+    padding: 28px;
+  }
+}
+
+@media (max-width: 800px) {
+  body #root .dashboard-layout {
+    flex-direction: column;
+  }
+
+  body #root .sidebar {
+    width: 100%;
+  }
+
+  body #root .platform-main {
+    width: 100%;
+    padding: 24px 18px;
+  }
+
+  body #root .platform-header h1 {
+    font-size: 26px;
+  }
+
+  body #root .home-greeting h2 {
+    font-size: 28px;
+  }
+
+  body #root .compact-row {
+    flex-wrap: wrap;
+  }
+
+  body #root .compact-heading {
+    flex-wrap: wrap;
+  }
+
+  body #root .platform-input {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body #root .project-grid {
+    grid-template-columns: 1fr;
+  }
+}
